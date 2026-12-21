@@ -1,0 +1,6 @@
+{
+  "name": "OfferShield",
+  "description": "AI-powered employment fraud detection and verification intelligence platform. Don't trust the offer. Verify the opportunity.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

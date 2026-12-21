@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+@theme {
+  --color-os-bg: #080b14;
+  --color-os-bg-secondary: #0d1322;
+  --color-os-surface: #111d32;
+  --color-os-surface-elevated: #15233c;
+  --color-os-cyan: #62d8ff;
+  --color-os-violet: #9675ff;
+  --color-os-text: #f4f7ff;
+  --color-os-text-muted: #94a3b8;
+  --color-os-border: rgba(148, 163, 184, 0.14);
+  --color-os-border-strong: rgba(148, 163, 184, 0.24);
+
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #080b14;
+    color: #f4f7ff;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #080b14;
+    color: #f4f7ff;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    outline-color: #62d8ff;
+  }
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(17, 29, 50, 0.82) 0%,
+    rgba(13, 19, 34, 0.92) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.hairline-card {
+  background-color: #111d32;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.hairline-panel {
+  background-color: #0d1322;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

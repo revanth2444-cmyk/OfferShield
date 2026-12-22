@@ -48,7 +48,14 @@ def response_with_evidence() -> AnalysisResponse:
                 ],
             )
         ],
-        evidence=[],
+        evidence=[
+            AnalysisEvidence(
+                source=EvidenceSource.MESSAGE,
+                quotation=quote,
+                category=IndicatorCategory.ADVANCE_PAYMENT,
+                detector=EvidenceDetector.DETERMINISTIC_RULES,
+            )
+        ],
         recommendations=[],
         limitations=["This assessment is based only on submitted content."],
     )

@@ -58,13 +58,16 @@ def test_evidence_category_mismatch_rejects_candidate() -> None:
         quotation="Pay a fee",
         category=IndicatorCategory.ADVANCE_PAYMENT,
     )
-    candidate_finding = AnalysisFinding(
+    candidate_finding = AnalysisFinding.model_construct(
         category=IndicatorCategory.SUSPICIOUS_URL,
         severity=FindingSeverity.HIGH,
         explanation="Unsupported claim.",
         supporting_evidence=[item],
     )
-    assert validate_ai_candidates(AnalysisCandidateFindings(findings=[candidate_finding]), "Pay a fee", None) == []
+    malformed_candidates = AnalysisCandidateFindings.model_construct(
+        findings=[candidate_finding]
+    )
+    assert validate_ai_candidates(malformed_candidates, "Pay a fee", None) == []
 
 
 def test_candidate_without_evidence_is_rejected() -> None:
@@ -118,3 +121,71 @@ def test_distinct_ai_quote_keeps_gemini_provenance_when_category_is_already_dete
     assert len(result) == 1
     assert result[0].severity is FindingSeverity.LOW
     assert result[0].supporting_evidence[0].detector is EvidenceDetector.GEMINI_CANDIDATE
+
+
+def test_phase6_candidate_validation_respects_shared_evidence_budget() -> None:
+    message = "An upfront fee may be requested. The recruiter also asks for an OTP."
+    candidates = AnalysisCandidateFindings(
+        findings=[
+            candidate(
+                IndicatorCategory.ADVANCE_PAYMENT,
+                EvidenceSource.MESSAGE,
+                "upfront fee",
+            ),
+            candidate(
+                IndicatorCategory.SENSITIVE_INFORMATION,
+                EvidenceSource.MESSAGE,
+                "asks for an OTP",
+            ),
+        ]
+    )
+
+    result = validate_ai_candidates(
+        candidates,
+        message,
+        None,
+        max_evidence_items=1,
+    )
+
+    assert len(result) == 1
+    assert result[0].category is IndicatorCategory.ADVANCE_PAYMENT
+    assert len(result[0].supporting_evidence) == 1
+    assert result[0].supporting_evidence[0].detector is EvidenceDetector.GEMINI_CANDIDATE
+
+    no_capacity = validate_ai_candidates(
+        candidates,
+        message,
+        None,
+        max_evidence_items=0,
+    )
+    assert no_capacity == []
+
+def test_invalid_quote_after_evidence_budget_is_exhausted_rejects_candidate() -> None:
+    message = "The recruiter requests an upfront fee."
+
+    candidate_finding = AnalysisFinding(
+        category=IndicatorCategory.ADVANCE_PAYMENT,
+        severity=FindingSeverity.HIGH,
+        explanation="Untrusted model explanation.",
+        supporting_evidence=[
+            AnalysisEvidence(
+                source=EvidenceSource.MESSAGE,
+                quotation="upfront fee",
+                category=IndicatorCategory.ADVANCE_PAYMENT,
+            ),
+            AnalysisEvidence(
+                source=EvidenceSource.MESSAGE,
+                quotation="fabricated recruiter guarantee",
+                category=IndicatorCategory.ADVANCE_PAYMENT,
+            ),
+        ],
+    )
+
+    result = validate_ai_candidates(
+        AnalysisCandidateFindings(findings=[candidate_finding]),
+        message,
+        None,
+        max_evidence_items=1,
+    )
+
+    assert result == []

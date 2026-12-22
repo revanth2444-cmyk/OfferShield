@@ -13,6 +13,7 @@ from app.schemas.analysis import (
     AnalysisFinding,
     AnalysisRequest,
     AnalysisResponse,
+    EvidenceDetector,
     EvidenceSource,
     FindingSeverity,
     IndicatorCategory,
@@ -156,7 +157,13 @@ def valid_response_payload() -> dict[str, object]:
                 ],
             }
         ],
-        "evidence": [],
+        "evidence": [
+            {
+                "source": "message",
+                "quotation": "Pay a registration fee first.",
+                "category": "advance_payment",
+            }
+        ],
         "recommendations": ["Confirm the request through an independently obtained company contact."],
         "limitations": ["This analysis is based only on the material provided."],
     }
@@ -208,3 +215,133 @@ def test_response_rejects_overlong_recommendations_and_limitations() -> None:
     payload["limitations"] = ["x" * 501]
     with pytest.raises(ValidationError):
         AnalysisResponse.model_validate(payload)
+
+def test_finding_rejects_evidence_from_a_different_category() -> None:
+    with pytest.raises(ValidationError, match="supporting evidence category"):
+        AnalysisFinding(
+            category=IndicatorCategory.ADVANCE_PAYMENT,
+            severity=FindingSeverity.HIGH,
+            explanation="A payment request was detected.",
+            supporting_evidence=[
+                AnalysisEvidence(
+                    source=EvidenceSource.MESSAGE,
+                    quotation="Send your UPI PIN.",
+                    category=IndicatorCategory.SENSITIVE_INFORMATION,
+                )
+            ],
+        )
+
+
+def test_response_rejects_report_evidence_that_differs_from_finding_evidence() -> None:
+    payload = valid_response_payload()
+    payload["evidence"] = [
+        {
+            "source": "document",
+            "quotation": "Send your UPI PIN.",
+            "category": "sensitive_information",
+        }
+    ]
+    with pytest.raises(ValidationError, match="report evidence must include"):
+        AnalysisResponse.model_validate(payload)
+
+
+def test_response_allows_additional_report_evidence_without_a_finding() -> None:
+    payload = valid_response_payload()
+    payload["evidence"].append(
+        {
+            "source": "document",
+            "quotation": "The offer document contains another relevant detail.",
+            "category": "recruitment_inconsistency",
+            "detector": "gemini_candidate",
+        }
+    )
+
+    response = AnalysisResponse.model_validate(payload)
+
+    assert len(response.findings) == 1
+    assert len(response.evidence) == 2
+    assert response.evidence[1].source is EvidenceSource.DOCUMENT
+    assert response.evidence[1].detector is EvidenceDetector.GEMINI_CANDIDATE
+
+
+def test_response_rejects_duplicate_report_evidence() -> None:
+    payload = valid_response_payload()
+    payload["evidence"] = [
+        {
+            "source": "message",
+            "quotation": "Pay a registration fee first.",
+            "category": "advance_payment",
+        },
+        {
+            "source": "message",
+            "quotation": "Pay a registration fee first.",
+            "category": "advance_payment",
+        },
+    ]
+    with pytest.raises(ValidationError, match="must not contain duplicate"):
+        AnalysisResponse.model_validate(payload)
+
+
+def test_response_rejects_duplicate_category_with_same_provenance() -> None:
+    payload = valid_response_payload()
+    second = {
+        "category": "advance_payment",
+        "severity": "high",
+        "explanation": "A second deterministic payment observation.",
+        "supporting_evidence": [
+            {
+                "source": "document",
+                "quotation": "Pay another registration fee.",
+                "category": "advance_payment",
+            }
+        ],
+    }
+    payload["findings"] = [payload["findings"][0], second]
+    payload["evidence"] = [
+        *payload["evidence"],
+        *second["supporting_evidence"],
+    ]
+    with pytest.raises(ValidationError, match="duplicate finding category"):
+        AnalysisResponse.model_validate(payload)
+
+
+def test_response_allows_same_category_with_distinct_detector_provenance() -> None:
+    payload = valid_response_payload()
+    supplementary = {
+        "category": "advance_payment",
+        "severity": "low",
+        "explanation": "A supplementary AI observation warrants review.",
+        "supporting_evidence": [
+            {
+                "source": "document",
+                "quotation": "Pay a processing fee.",
+                "category": "advance_payment",
+                "detector": "gemini_candidate",
+            }
+        ],
+    }
+    payload["findings"] = [*payload["findings"], supplementary]
+    payload["evidence"] = [
+        *payload["evidence"],
+        *supplementary["supporting_evidence"],
+    ]
+
+    response = AnalysisResponse.model_validate(payload)
+
+    assert len(response.findings) == 2
+    assert response.findings[0].category is response.findings[1].category
+    assert response.findings[0].supporting_evidence[0].detector is EvidenceDetector.DETERMINISTIC_RULES
+    assert response.findings[1].supporting_evidence[0].detector is EvidenceDetector.GEMINI_CANDIDATE
+
+
+def test_response_accepts_empty_findings_and_empty_evidence() -> None:
+    response = AnalysisResponse(
+        risk_label=RiskLabel.INSUFFICIENT_EVIDENCE,
+        score=0,
+        summary="There is not enough information to assess the opportunity.",
+        findings=[],
+        evidence=[],
+        limitations=["Only limited information was supplied."],
+    )
+    assert response.findings == []
+    assert response.evidence == []

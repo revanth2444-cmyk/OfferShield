@@ -182,7 +182,28 @@ function mapLiveResponse(
   };
 }
 
-function safeHttpError(status: number): AnalysisApiError {
+function safeHttpError(status: number, code?: string): AnalysisApiError {
+  const knownMessages: Record<string, string> = {
+    invalid_document: 'The uploaded document appears to be invalid, corrupted, or not a supported document. Please choose a valid PDF or image.',
+    encrypted_document: 'This document is password-protected. Please upload an unprotected copy.',
+    empty_file: 'The uploaded file is empty. Please choose another file.',
+    invalid_filename: 'The uploaded file has an invalid filename. Rename it and try again.',
+    unsupported_file_type: 'This file format is not supported. Upload a PDF, PNG, JPG, or WEBP file.',
+    media_type_mismatch: 'The file type does not match its contents. Please choose a valid PDF or image.',
+    file_too_large: 'The uploaded file exceeds the 10 MB limit. Please choose a smaller file.',
+    page_limit_exceeded: 'The PDF contains too many pages for analysis.',
+    extracted_text_too_large: 'The extracted document text exceeds the analysis limit.',
+    invalid_analysis_request: 'The submission could not be validated. Check that your message, document, and field lengths are valid.',
+    processing_timeout: 'Document processing took too long. Please try again with a smaller or simpler document.',
+    processing_unavailable: 'Document processing is temporarily unavailable. Please try again later.',
+    processing_queue_timeout: 'The document processing service is busy. Please try again shortly.',
+    analysis_unavailable: 'The analysis service could not complete this request. Please try again later.',
+  };
+
+  if (code && Object.prototype.hasOwnProperty.call(knownMessages, code)) {
+    return new AnalysisApiError(knownMessages[code]);
+  }
+
   if (status === 413) {
     return new AnalysisApiError('The submission is larger than the API allows. Try a smaller file or less text.');
   }
@@ -190,10 +211,13 @@ function safeHttpError(status: number): AnalysisApiError {
     return new AnalysisApiError('The API did not accept this request format or file type.');
   }
   if (status === 422) {
-    return new AnalysisApiError('Provide a recruitment message or an offer document, and check the submitted field lengths.');
+    return new AnalysisApiError('The submission could not be validated. Check the uploaded document and submitted field lengths.');
   }
-  if (status === 503) {
-    return new AnalysisApiError('The analysis service could not process this request. Please try again later.');
+  if (status === 503 || status === 504) {
+    return new AnalysisApiError('The analysis or document processing service is temporarily unavailable. Please try again later.');
+  }
+  if (status === 400) {
+    return new AnalysisApiError('The submitted request could not be read. Check the selected file and try again.');
   }
   return new AnalysisApiError('The analysis service returned an error. Please try again.');
 }
@@ -233,7 +257,20 @@ export async function submitAnalysisDraft(
     throw new AnalysisApiError('Could not reach the OfferShield analysis service. Check the API address and try again.');
   }
 
-  if (!response.ok) throw safeHttpError(response.status);
+  if (!response.ok) {
+    let errorCode: string | undefined;
+
+    try {
+      const errorPayload: unknown = await response.json();
+      if (isRecord(errorPayload) && typeof errorPayload.detail === 'string') {
+        errorCode = errorPayload.detail;
+      }
+    } catch {
+      // Keep the status-based safe fallback if the error body is unreadable.
+    }
+
+    throw safeHttpError(response.status, errorCode);
+  }
 
   let payload: unknown;
   try {

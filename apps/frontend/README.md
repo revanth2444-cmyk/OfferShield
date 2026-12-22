@@ -1,4 +1,4 @@
-# OfferShield — Google AI Studio UI
+# OfferShield - Google AI Studio UI
 
 This directory contains the original Google AI Studio Build-mode interface. It is the primary submission UI and uses Vite, React, and TypeScript. The submission form sends analyses to the existing OfferShield FastAPI API; the frontend does not call Gemini directly.
 
@@ -16,10 +16,12 @@ Set `VITE_API_BASE_URL` in `.env.local` to the public FastAPI base URL. For the 
 
 ## Run the existing API
 
-The FastAPI backend is in the existing OfferShield repository's `apps\api` directory. Configure its database URL privately in the API process environment, activate its Python environment, and start it from that directory:
+The FastAPI backend is in the existing OfferShield repository's `apps\api` directory. A database URL is optional for ordinary analysis. From apps/api, create and activate the Python environment, install dependencies, and start the API:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+if (!(Test-Path ".venv")) { py -3.13 -m venv .venv }
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
 python -m uvicorn app.main:app --reload
 ```
 

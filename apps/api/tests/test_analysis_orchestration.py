@@ -277,3 +277,73 @@ def test_document_source_provenance_is_preserved_for_ai_candidates() -> None:
     assert evidence.source is EvidenceSource.DOCUMENT
     assert evidence.detector is EvidenceDetector.GEMINI_CANDIDATE
     assert evidence.quotation in document
+
+
+def test_phase6_full_deterministic_evidence_budget_is_preserved(monkeypatch) -> None:
+    from app.schemas.analysis import (
+        MAX_EVIDENCE_ITEMS,
+        AnalysisEvidence,
+        AnalysisFinding,
+        EvidenceDetector,
+        EvidenceSource,
+    )
+    import app.services.analysis.orchestrator as orchestrator_module
+
+    message = " ".join(
+        f"deterministic evidence {index:03d}"
+        for index in range(MAX_EVIDENCE_ITEMS)
+    ) + " ordinary role details"
+
+    deterministic_evidence = [
+        AnalysisEvidence(
+            source=EvidenceSource.MESSAGE,
+            quotation=f"deterministic evidence {index:03d}",
+            category=IndicatorCategory.ADVANCE_PAYMENT,
+            detector=EvidenceDetector.DETERMINISTIC_RULES,
+        )
+        for index in range(MAX_EVIDENCE_ITEMS)
+    ]
+
+    deterministic_finding = AnalysisFinding(
+        category=IndicatorCategory.ADVANCE_PAYMENT,
+        severity=FindingSeverity.HIGH,
+        explanation="Deterministic test finding.",
+        supporting_evidence=deterministic_evidence,
+    )
+
+    monkeypatch.setattr(
+        orchestrator_module,
+        "detect_indicators",
+        lambda *_args: [deterministic_finding],
+    )
+
+    ai_result = AnalysisCandidateFindings(
+        findings=[
+            ai_candidate(
+                IndicatorCategory.POSSIBLE_IMPERSONATION,
+                "ordinary role details",
+            )
+        ]
+    )
+
+    response = asyncio.run(
+        analyze_recruitment(
+            message,
+            gemini_client=FakeGeminiClient(ai_result),
+        )
+    )
+
+    assert len(response.evidence) == MAX_EVIDENCE_ITEMS
+    assert response.evidence == deterministic_evidence
+    assert all(
+        item.detector is EvidenceDetector.DETERMINISTIC_RULES
+        for item in response.evidence
+    )
+    assert all(
+        finding.category is not IndicatorCategory.POSSIBLE_IMPERSONATION
+        for finding in response.findings
+    )
+
+    expected = score_analysis(message, [deterministic_finding])
+    assert response.score == expected.score
+    assert response.risk_label is expected.risk_label

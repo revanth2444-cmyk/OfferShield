@@ -194,6 +194,37 @@ def test_all_risk_categories_use_risk_neutral_safety_limitation(response) -> Non
     assert "Low Risk result means" not in limitations
 
 
+@pytest.mark.parametrize(
+    "category",
+    [
+        IndicatorCategory.SUSPICIOUS_COMMUNICATION_CHANNEL,
+        IndicatorCategory.POSSIBLE_IMPERSONATION,
+        IndicatorCategory.SUSPICIOUS_URL,
+    ],
+)
+def test_high_severity_low_weight_categories_never_receive_low_risk(category) -> None:
+    response = score_analysis(
+        "x" * 100,
+        [finding(category, FindingSeverity.HIGH)],
+    )
+
+    assert response.score == 16
+    assert response.risk_label is RiskLabel.MEDIUM_RISK
+
+
+def test_high_severity_floor_does_not_change_numerical_score() -> None:
+    category = IndicatorCategory.SUSPICIOUS_URL
+    response = score_analysis(
+        "x" * 100,
+        [finding(category, FindingSeverity.HIGH)],
+    )
+
+    assert response.score == calculate_score(
+        [finding(category, FindingSeverity.HIGH)]
+    )
+    assert response.risk_label is RiskLabel.MEDIUM_RISK
+
+
 def test_medium_and_high_labels_require_significant_findings() -> None:
     weak_only = [finding(category, FindingSeverity.LOW) for category in IndicatorCategory]
     response = score_analysis("x" * 100, weak_only)
@@ -327,3 +358,16 @@ def test_combined_strong_categories_can_reach_high_risk() -> None:
     assert response.score == 78
     assert response.risk_label is RiskLabel.HIGH_RISK
     assert {item.category for item in response.findings} == {item.category for item in findings}
+
+
+def test_scoring_response_round_trips_through_strict_schema() -> None:
+    from app.schemas.analysis import AnalysisResponse
+
+    message = "Pay a registration fee before the interview. " + "x" * 100
+    findings = detect_indicators(message)
+    response = score_analysis(message, findings)
+
+    validated = AnalysisResponse.model_validate(response.model_dump())
+
+    assert validated.findings == response.findings
+    assert validated.evidence == response.evidence

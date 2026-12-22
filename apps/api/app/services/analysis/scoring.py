@@ -130,15 +130,21 @@ def calculate_score(findings: Iterable[AnalysisFinding]) -> int:
     return min(MAX_SCORE, max(MIN_SCORE, score))
 
 
-def risk_label_for_score(score: int, has_significant_findings: bool) -> RiskLabel:
-    """Apply the approved score bands and significant-finding requirement."""
+def risk_label_for_score(
+    score: int,
+    has_significant_findings: bool,
+    has_high_severity: bool = False,
+) -> RiskLabel:
+    """Apply score bands while preventing HIGH findings from receiving LOW_RISK."""
     if not MIN_SCORE <= score <= MAX_SCORE:
         raise ValueError("score must be between 0 and 100")
-    if not has_significant_findings or score < 20:
+    if not has_significant_findings:
         return RiskLabel.LOW_RISK
-    if score < 60:
+    if score >= 60:
+        return RiskLabel.HIGH_RISK
+    if score >= 20 or has_high_severity:
         return RiskLabel.MEDIUM_RISK
-    return RiskLabel.HIGH_RISK
+    return RiskLabel.LOW_RISK
 
 
 def _flatten_evidence(findings: list[AnalysisFinding]) -> list[AnalysisEvidence]:
@@ -194,16 +200,29 @@ def score_analysis(
         )
 
     score = calculate_score(normalized)
-    risk_label = risk_label_for_score(score, has_significant)
+    has_high_severity = any(
+        item.severity is FindingSeverity.HIGH for item in normalized
+    )
+    risk_label = risk_label_for_score(
+        score, has_significant, has_high_severity
+    )
     if risk_label is RiskLabel.LOW_RISK:
         summary = (
             "No significant indicator pattern (a high-severity finding or a score of 20 or more) was detected in the submitted material. "
             "This does not verify that the opportunity is genuine."
         )
         if has_significant:
+            has_high_severity = any(
+                item.severity is FindingSeverity.HIGH for item in normalized
+            )
+            if has_high_severity:
+                detail = "A high-severity indicator was detected"
+            else:
+                detail = "A moderate indicator was detected"
+
             summary = (
-                "A moderate indicator was detected, but no high-severity finding or significant combined pattern was detected; "
-                "the weighted score remains below 20. "
+                f"{detail}, but the weighted score remains below the threshold of 20 for a higher risk label. "
+                "Review the individual findings and supporting evidence carefully. "
                 "This does not verify that the opportunity is genuine."
             )
     elif risk_label is RiskLabel.MEDIUM_RISK:

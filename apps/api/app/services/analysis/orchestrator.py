@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from app.schemas.analysis import AnalysisEvidence, AnalysisFinding, AnalysisResponse, EvidenceDetector
+from app.schemas.analysis import (
+    MAX_EVIDENCE_ITEMS,
+    AnalysisEvidence,
+    AnalysisFinding,
+    AnalysisResponse,
+    EvidenceDetector,
+)
 from app.services.analysis.candidate_validation import validate_ai_candidates
 from app.services.analysis.gemini_client import GeminiAnalysisError, GeminiClient
 from app.services.analysis.rules import detect_indicators
@@ -75,11 +81,29 @@ async def analyze_recruitment(
             limitation = "Gemini analysis was unavailable or returned invalid output; this report uses deterministic rules only."
         return _with_ai_limitation(score_analysis(recruitment_message, deterministic, document_text), limitation)
 
+    deterministic_response = score_analysis(
+        recruitment_message,
+        deterministic,
+        document_text,
+    )
+
+    remaining_evidence_items = max(
+        0,
+        MAX_EVIDENCE_ITEMS - len(deterministic_response.evidence),
+    )
+
     ai_findings = validate_ai_candidates(
         candidates,
         recruitment_message,
         document_text,
         deterministic,
+        max_evidence_items=remaining_evidence_items,
     )
-    deterministic_response = score_analysis(recruitment_message, deterministic, document_text)
+
+    if candidates.findings and remaining_evidence_items == 0:
+        return _with_ai_limitation(
+            deterministic_response,
+            "Gemini observations were omitted because deterministic evidence filled the report's evidence capacity.",
+        )
+
     return _with_supplementary_findings(deterministic_response, ai_findings)

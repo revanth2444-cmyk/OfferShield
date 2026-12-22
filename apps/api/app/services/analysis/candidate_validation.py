@@ -10,6 +10,7 @@ from app.schemas.analysis import (
     EvidenceSource,
     FindingSeverity,
     IndicatorCategory,
+    MAX_EVIDENCE_ITEMS,
 )
 
 
@@ -30,6 +31,7 @@ def validate_ai_candidates(
     recruitment_message: str | None,
     document_text: str | None,
     deterministic_findings: list[AnalysisFinding] | None = None,
+    max_evidence_items: int = MAX_EVIDENCE_ITEMS,
 ) -> list[AnalysisFinding]:
     """Discard candidates without exact, source-correct, category-correct evidence.
 
@@ -48,7 +50,9 @@ def validate_ai_candidates(
     }
 
     validated: list[AnalysisFinding] = []
+    remaining_evidence_items = max(0, max_evidence_items)
     seen_categories: set[IndicatorCategory] = set()
+
     for candidate in candidates.findings:
         if candidate.category in seen_categories or not candidate.supporting_evidence:
             continue
@@ -56,14 +60,26 @@ def validate_ai_candidates(
         evidence: list[AnalysisEvidence] = []
         seen_quotes: set[tuple[EvidenceSource, str, IndicatorCategory]] = set()
         candidate_valid = True
+
         for item in candidate.supporting_evidence:
             key = (item.source, item.quotation, item.category)
-            if item.category is not candidate.category or not item.quotation or item.quotation not in submitted[item.source]:
+
+            if (
+                item.category is not candidate.category
+                or not item.quotation
+                or item.quotation not in submitted[item.source]
+            ):
                 candidate_valid = False
                 break
+
             if key in deterministic_evidence or key in seen_quotes:
                 continue
+
             seen_quotes.add(key)
+
+            if len(evidence) >= remaining_evidence_items:
+                continue
+
             evidence.append(
                 AnalysisEvidence(
                     source=item.source,
@@ -75,7 +91,10 @@ def validate_ai_candidates(
 
         if not candidate_valid or not evidence:
             continue
+
         seen_categories.add(candidate.category)
+        remaining_evidence_items -= len(evidence)
+
         validated.append(
             AnalysisFinding(
                 category=candidate.category,
@@ -84,4 +103,5 @@ def validate_ai_candidates(
                 supporting_evidence=evidence,
             )
         )
+
     return validated

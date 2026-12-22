@@ -107,9 +107,11 @@ class AnalysisFinding(StrictSchema):
     supporting_evidence: list[AnalysisEvidence] = Field(default_factory=list, max_length=MAX_EVIDENCE_ITEMS)
 
     @model_validator(mode="after")
-    def explanation_must_not_be_blank(self) -> Self:
+    def validate_explanation_and_evidence_category(self) -> Self:
         if not self.explanation.strip():
             raise ValueError("explanation must contain non-whitespace text")
+        if any(item.category is not self.category for item in self.supporting_evidence):
+            raise ValueError("supporting evidence category must match its finding category")
         return self
 
 
@@ -129,11 +131,53 @@ class AnalysisResponse(StrictSchema):
     limitations: list[str] = Field(min_length=1, max_length=MAX_LIMITATIONS)
 
     @model_validator(mode="after")
-    def validate_nonblank_text(self) -> Self:
+    def validate_report_consistency(self) -> Self:
         if not self.summary.strip():
             raise ValueError("summary must contain non-whitespace text")
         if any(not item.strip() or len(item) > MAX_RECOMMENDATION_LENGTH for item in self.recommendations):
             raise ValueError("recommendations must be nonblank and within the length limit")
         if any(not item.strip() or len(item) > MAX_LIMITATION_LENGTH for item in self.limitations):
             raise ValueError("limitations must be nonblank and within the length limit")
+
+        finding_keys: set[tuple[IndicatorCategory, tuple[str, ...]]] = set()
+        expected_evidence: list[tuple[str, str, str, str]] = []
+        seen_evidence: set[tuple[str, str, str, str]] = set()
+
+        for finding in self.findings:
+            provenance = tuple(sorted({item.detector.value for item in finding.supporting_evidence}))
+            finding_key = (finding.category, provenance)
+            if finding_key in finding_keys:
+                raise ValueError(
+                    "duplicate finding category with the same evidence provenance"
+                )
+            finding_keys.add(finding_key)
+
+            for item in finding.supporting_evidence:
+                evidence_key = (
+                    item.source.value,
+                    item.quotation,
+                    item.category.value,
+                    item.detector.value,
+                )
+                if evidence_key not in seen_evidence:
+                    seen_evidence.add(evidence_key)
+                    expected_evidence.append(evidence_key)
+
+        actual_evidence = [
+            (
+                item.source.value,
+                item.quotation,
+                item.category.value,
+                item.detector.value,
+            )
+            for item in self.evidence
+        ]
+
+        if len(actual_evidence) != len(set(actual_evidence)):
+            raise ValueError("report evidence must not contain duplicate entries")
+        if not set(expected_evidence).issubset(set(actual_evidence)):
+            raise ValueError(
+                "report evidence must include all finding evidence"
+            )
+
         return self

@@ -127,6 +127,12 @@ export const SubmissionScreen: React.FC<SubmissionScreenProps> = ({
     setFileNotice(null);
 
     if (!files || files.length === 0) return;
+
+    // A newly selected file replaces the previous selection, even if invalid.
+    revokeCurrentPreview();
+    setSelectedFile(null);
+    setSelectedBrowserFile(null);
+
     if (files.length > 1) {
       setFileNotice('Multiple files selected. Only the first file has been attached for review.');
     }
@@ -152,8 +158,6 @@ export const SubmissionScreen: React.FC<SubmissionScreenProps> = ({
       );
       return;
     }
-
-    revokeCurrentPreview();
 
     const ext = getFileExtension(file.name);
     const isImage =
@@ -264,6 +268,11 @@ export const SubmissionScreen: React.FC<SubmissionScreenProps> = ({
     setFormError(null);
     setUrlError(null);
     setMessageError(null);
+
+    if (fileError) {
+      setFormError('Please correct the uploaded file before submitting.');
+      return;
+    }
 
     const trimmedMsg = recruitmentMessage.trim();
     const trimmedUrl = recruitmentUrl.trim();

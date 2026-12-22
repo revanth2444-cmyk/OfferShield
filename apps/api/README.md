@@ -13,7 +13,8 @@ FastAPI backend for OfferShield. The existing liveness endpoint remains `GET /he
 From `apps/api`, activate the existing virtual environment and install the development requirements (which include runtime requirements):
 
 ```powershell
-.venv\Scripts\Activate.ps1
+if (!(Test-Path ".venv")) { py -3.13 -m venv .venv }
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
 ```
 
@@ -21,7 +22,7 @@ For a runtime-only environment, use `python -m pip install -r requirements.txt`.
 
 ## Configure the database URL
 
-Set `DATABASE_URL` in the process environment before starting the API or running Alembic. The URL must use SQLAlchemy's Psycopg 3 dialect:
+Set `DATABASE_URL` in the process environment only when running database readiness checks or Alembic migrations. The URL must use SQLAlchemy's Psycopg 3 dialect:
 
 ```text
 postgresql+psycopg://offershield_app:<URL-encoded-password>@127.0.0.1:5432/offershield
@@ -37,7 +38,7 @@ Replace the placeholder privately in your local shell setup, then run the API an
 
 ## Run locally
 
-With `DATABASE_URL` configured in the current shell:
+A DATABASE_URL is optional for ordinary analysis and /health. Configure it privately only for database readiness checks or migrations:
 
 ```powershell
 python -m uvicorn app.main:app --reload
@@ -45,7 +46,7 @@ python -m uvicorn app.main:app --reload
 
 The API is available at `http://127.0.0.1:8000`. The liveness check is `http://127.0.0.1:8000/health`; database readiness is `http://127.0.0.1:8000/health/ready`; interactive API documentation is at `/docs`.
 
-For local direct browser requests from the Next.js frontend at `http://localhost:3000`, the API allows that exact origin for POST requests with the `Content-Type` header. Set `OFFERSHIELD_FRONTEND_ORIGINS` to a comma-separated list of exact trusted frontend origins for other deployments. Do not use `*`; credentials are disabled. In `apps/web`, copy `.env.example` to `.env.local` and set the public `NEXT_PUBLIC_API_BASE_URL` to the API base URL (for example `http://127.0.0.1:8000`), then restart Next.js. That variable contains only the public API address, never `GEMINI_API_KEY` or `DATABASE_URL`.
+For local direct browser requests from the primary Vite frontend at `http://localhost:3000`, the API allows that exact origin for POST requests with the `Content-Type` header. Set `OFFERSHIELD_FRONTEND_ORIGINS` to a comma-separated list of exact trusted frontend origins for other deployments. Do not use `*`; credentials are disabled. In `apps/frontend`, copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL` to the API base URL (for example `http://127.0.0.1:8000`), then restart the Vite development server. That variable contains only the public API address, never `GEMINI_API_KEY` or `DATABASE_URL`.
 
 `/health` does not require database configuration. `/health/ready` returns a generic unavailable response if `DATABASE_URL` is absent or PostgreSQL cannot be reached. Connection strings and driver errors are not returned to clients.
 

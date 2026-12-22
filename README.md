@@ -1,4 +1,4 @@
-﻿# OfferShield
+# OfferShield
 
 OfferShield helps job seekers assess recruitment messages and offer documents for potential fraud indicators. It provides an evidence-based informational assessment, not a guarantee that an opportunity is safe or fraudulent.
 
@@ -58,7 +58,9 @@ Open PowerShell:
 
 ```powershell
 Set-Location "$HOME\Projects\OfferShield\apps\api"
-.venv\Scripts\Activate.ps1
+if (!(Test-Path ".venv")) { py -3.13 -m venv .venv }
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
 ```
 
 Configure `DATABASE_URL` privately in this PowerShell session if database readiness is required. Configure `GEMINI_API_KEY` only in the backend process environment if supplementary Gemini analysis is desired.

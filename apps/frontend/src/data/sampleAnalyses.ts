@@ -251,13 +251,13 @@ export const SAMPLE_REPORTS: AnalysisReport[] = [
     },
     recruiterVerification: {
       subject: 'D. Kapoor (Staffing Recruiter)',
-      overallStatus: 'verified',
+      overallStatus: 'unavailable',
       summary: 'Email domain format matches the staffing agency domain in this sample.',
       checks: [
         {
           label: 'Domain Alignment',
           value: 'Matches claimed agency domain',
-          status: 'verified',
+          status: 'unavailable',
           detail: 'Sender format corresponds with the URL provided in the demonstration input.',
         },
         {
@@ -276,7 +276,7 @@ export const SAMPLE_REPORTS: AnalysisReport[] = [
         {
           label: 'Lookalike Pattern Check',
           value: 'Standard naming structure (demo assumption)',
-          status: 'verified',
+          status: 'unavailable',
           detail: 'Synthetic sample URL follows standard naming conventions; not a real domain check.',
         },
         {
@@ -353,13 +353,13 @@ export const SAMPLE_REPORTS: AnalysisReport[] = [
     ],
     companyVerification: {
       subject: 'Meridian Civic Systems [Demo]',
-      overallStatus: 'verified',
+      overallStatus: 'unavailable',
       summary: 'Sample corporate identity attributes are internally consistent.',
       checks: [
         {
           label: 'Letterhead & Address Format',
           value: 'Complete corporate details',
-          status: 'verified',
+          status: 'unavailable',
           detail: 'Sample letter contains consistent entity naming and office address structure.',
         },
         {
@@ -372,32 +372,32 @@ export const SAMPLE_REPORTS: AnalysisReport[] = [
     },
     recruiterVerification: {
       subject: 'A. Lin (Campus Recruiting)',
-      overallStatus: 'verified',
+      overallStatus: 'unavailable',
       summary: 'Consistent corporate communication pattern in this demonstration sample.',
       checks: [
         {
           label: 'Corporate Email Format',
           value: 'Matches employer domain',
-          status: 'verified',
+          status: 'unavailable',
           detail: 'No fallback to personal webmail or anonymous messaging apps detected.',
         },
         {
           label: 'Interview Trail',
           value: 'Two live interviews referenced',
-          status: 'verified',
+          status: 'unavailable',
           detail: 'Letter cites prior technical panel and hiring manager discussion dates.',
         },
       ],
     },
     domainVerification: {
       subject: 'careers.meridiancivic.example',
-      overallStatus: 'verified',
+      overallStatus: 'unavailable',
       summary: 'Reserved demonstration domain (.example) — fictional placeholder illustrating consistent subdomain structure.',
       checks: [
         {
           label: 'Subdomain Alignment',
           value: 'Direct careers subdomain (demo assumption)',
-          status: 'verified',
+          status: 'unavailable',
           detail: 'Synthetic assumption illustrating standard enterprise portal naming; not a live lookup.',
         },
         {
